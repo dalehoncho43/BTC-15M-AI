@@ -20,7 +20,7 @@ async function loadMarket(){
  const d=await json(KALSHI+'/markets?limit=100');
  const arr=d.markets||[];
  const now=Date.now();
- market=arr.filter(m=>m.status==='open'&&m.title?.toLowerCase().includes('btc')&&m.title?.toLowerCase().includes('15')).sort((a,b)=>new Date(a.close_time)-new Date(b.close_time))[0];
+ market=arr.find(m=>m.status==='open' && m.ticker && m.ticker.startsWith('KXBTC15M'));
  if(!market)throw Error('No open BTC 15-minute market found');
  $('marketTitle').textContent=market.title||market.subtitle||'Bitcoin 15-minute market';
  const strike=market.floor_strike??market.strike_price??null;
