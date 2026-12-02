@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BTC 15M AI — Kalshi Tracker</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>BTC 15M AI</h1>
+    <p>Kalshi Bitcoin Up/Down paper-trading dashboard</p>
+  </div>
+  <div class="status"><span class="dot"></span> PAPER MODE</div>
+</header>
+
+<main>
+  <section class="grid top">
+    <div class="card price">
+      <span>BTC reference price</span>
+      <strong id="btcPrice">$59,209.00</strong>
+      <small id="btcMove">Waiting for live feed</small>
+    </div>
+    <div class="card">
+      <span>15M target</span>
+      <strong id="target">$59,250</strong>
+      <small id="distance">-$41 from target</small>
+    </div>
+    <div class="card">
+      <span>Time remaining</span>
+      <strong id="countdown">15:00</strong>
+      <small>Current market window</small>
+    </div>
+  </section>
+
+  <section class="grid main">
+    <div class="card signal-card">
+      <div class="label">AI SIGNAL</div>
+      <div id="signal" class="signal neutral">NO STRONG SIGNAL</div>
+      <div class="prob-row">
+        <div><span>UP</span><b id="upProb">57.8%</b></div>
+        <div><span>DOWN</span><b id="downProb">42.2%</b></div>
+      </div>
+      <div class="bar"><i id="probBar"></i></div>
+      <p id="signalText">Model confidence is above 50%, but this demo requires stronger confirmation before producing a trade signal.</p>
+    </div>
+
+    <div class="card">
+      <div class="label">KALSHI MARKET</div>
+      <div class="market-row"><span>UP</span><b id="kalshiUp">54¢</b></div>
+      <div class="market-row"><span>DOWN</span><b id="kalshiDown">46¢</b></div>
+      <hr>
+      <div class="market-row"><span>AI edge</span><b id="edge">+3.8%</b></div>
+      <div class="market-row"><span>Recommended exit</span><b id="exit">70¢</b></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="section-head">
+      <div><h2>Historical performance</h2><p>Paper-tracked model results. Replace demo data with live API/model data.</p></div>
+      <button id="reset">Reset demo</button>
+    </div>
+    <div class="stats">
+      <div><span>Total</span><b id="total">100</b></div>
+      <div><span>Wins</span><b id="wins">58</b></div>
+      <div><span>Losses</span><b id="losses">42</b></div>
+      <div><span>Win rate</span><b id="winRate">58.0%</b></div>
+      <div><span>Last 20</span><b id="last20">13–7</b></div>
+      <div><span>Streak</span><b id="streak">3 wins</b></div>
+    </div>
+    <div class="chart"><div id="chartBars"></div></div>
+  </section>
+
+  <section class="card">
+    <div class="section-head"><div><h2>Recent signals</h2><p>Each completed window should be graded automatically.</p></div></div>
+    <table>
+      <thead><tr><th>Time</th><th>Call</th><th>AI</th><th>Entry</th><th>Exit target</th><th>Result</th></tr></thead>
+      <tbody id="history"></tbody>
+    </table>
+  </section>
+
+  <section class="card warning">
+    <h2>How this works</h2>
+    <p>This starter is a paper-trading dashboard. It does not place trades and the displayed numbers are demo values until a live Kalshi/market-data backend and trained prediction model are connected.</p>
+    <p>Do not treat the AI probability or cash-out target as a guarantee of profit. The production version should backtest the exact settlement price, fees, entry price, exit price and slippage.</p>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
