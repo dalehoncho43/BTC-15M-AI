@@ -17,11 +17,11 @@ async function loadBTC(){
  computeSignal();
 }
 async function loadMarket(){
- const d=await json(KALSHI+'/markets?series_ticker=KXBTC15M&status=open&limit=10');
- const arr=d.markets||[];const now=Date.now()/1000;
- market=arr.filter(m=>new Date(m.close_time).getTime()/1000>now).sort((a,b)=>new Date(a.close_time)-new Date(b.close_time))[0]||arr[0]||null;
- if(!market)throw Error('No open KXBTC15M market returned');
- $('ticker').textContent=market.ticker||'KXBTC15M';
+ const d=await json(KALSHI+'/markets?limit=100');
+ const arr=d.markets||[];
+ const now=Date.now();
+ market=arr.filter(m=>m.status==='open'&&m.title?.toLowerCase().includes('btc')&&m.title?.toLowerCase().includes('15')).sort((a,b)=>new Date(a.close_time)-new Date(b.close_time))[0];
+ if(!market)throw Error('No open BTC 15-minute market found');
  $('marketTitle').textContent=market.title||market.subtitle||'Bitcoin 15-minute market';
  const strike=market.floor_strike??market.strike_price??null;
  $('strike').textContent=strike==null?'Not posted yet':money(strike);
