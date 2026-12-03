@@ -44,7 +44,11 @@ function computeSignal(){
  const raw=Math.max(-1,Math.min(1,mom/(Math.max(vol,.003)*3)));
  const up=Math.round((50+raw*18)*10)/10,down=100-up;
  const call=up>=55?'UP':up<=45?'DOWN':up>=50?'LEAN UP':'LEAN DOWN';
- latestSignal={call,up,down,mom,vol,ticker:market?.ticker||'',time:new Date().toISOString(),strike:market?.floor_strike??null};
+ $('signal').textContent=call==='UP'?'AI PREDICTION: UP ⬆️':call==='DOWN'?'AI PREDICTION: DOWN ⬇️':'NO STRONG EDGE';
+$('upProb').textContent=up.toFixed(1)+'%';
+$('downProb').textContent=down.toFixed(1)+'%';
+$('tradeSignal').textContent=up>=55?'BUY UP ⬆️':up<=45?'BUY DOWN ⬇️':'WAIT ⏳';
+$('tradeReason').textContent=up>=55?'AI confidence favors UP':up<=45?'AI confidence favors DOWN':'Confidence is too close — WAIT';
  $('signal').textContent=call==='UP'?'AI PREDICTION: UP ⬆️':'AI PREDICTION: DOWN ⬇️';$('signalUp').textContent='UP '+up.toFixed(1)+'%';$('signalDown').textContent='DOWN '+down.toFixed(1)+'%';
  $('signalReason').textContent='UP '+up.toFixed(1)+'% · DOWN '+down.toFixed(1)+'% · 5-minute momentum '+mom.toFixed(3)+'% · 1m volatility '+vol.toFixed(3)+'%.';
  $('record').disabled=!market;
