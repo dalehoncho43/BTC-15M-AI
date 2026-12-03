@@ -46,7 +46,7 @@ function computeSignal(){
  const call=up>=55?'UP':up<=45?'DOWN':up>=50?'LEAN UP':'LEAN DOWN';
  latestSignal={call,up,down,mom,vol,ticker:market?.ticker||'',time:new Date().toISOString(),strike:market?.floor_strike??null};
  $('signal').textContent=call==='UP'?'AI PREDICTION: UP ⬆️':call==='DOWN'?'AI PREDICTION: DOWN ⬇️':'NO STRONG SIGNAL';$('upProb').textContent=up.toFixed(1)+'%';$('downProb').textContent=down.toFixed(1)+'%';
- $('signalReason').textContent=`5-minute momentum ${mom>=0?'+':''}${mom.toFixed(3)}% · 1m volatility ${vol.toFixed(3)}%. Experimental score, not calibrated probability.`;
+ $('signalReason').textContent='UP '+up.toFixed(1)+'% · DOWN '+down.toFixed(1)+'% · 5-minute momentum '+mom.toFixed(3)+'% · 1m volatility '+vol.toFixed(3)+'%.';
  $('record').disabled=!market;
 }
 function countdown(){if(!market?.close_time)return;const ms=new Date(market.close_time).getTime()-Date.now();if(ms<=0){$('countdown').textContent='CLOSED';return;}const s=Math.floor(ms/1000);$('countdown').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
