@@ -90,6 +90,7 @@ async function loadBTC() {
     $("tradeReason").textContent =
       "BTC price connected, but candle data is unavailable.";
   }
+}
 
 
 /* ---------------- KALSHI ---------------- */
