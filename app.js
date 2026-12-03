@@ -31,7 +31,7 @@ async function loadMarket(){
  $('distance').textContent=strike==null?'Target not available':'Distance from target: '+money(Math.abs(btc-strike));
  const yes=quote(market,'yes'),no=quote(market,'no');
  $('yesQuote').textContent=cents(yes);$('noQuote').textContent=cents(no);
- $('yesExit').textContent=yes==null?'—':cents(yes*1.12);$('noExit').textContent=no==null?'—':cents(no*1.12);
+ $('yesExit').textContent=yes==null?'—':cents(Math.max(0,yes));$('noExit').textContent=no==null?'—':cents(Math.max(0,no));
  $('closeAt').textContent='Closes '+fmtTime(market.close_time);$('record').disabled=!latestSignal;
 }
 function computeSignal(){
@@ -43,9 +43,9 @@ function computeSignal(){
  const vol=Math.sqrt(returns.reduce((a,b)=>a+(b-mean)**2,0)/returns.length);
  const raw=Math.max(-1,Math.min(1,mom/(Math.max(vol,.003)*3)));
  const up=Math.round((50+raw*18)*10)/10,down=100-up;
- const call=up>=55?'UP':up<=45?'DOWN':up>=50?'LEAN UP':'LEAN DOWN';
+ const call=up>=55?'UP':up<=45?'DOWN':'NO STRONG SIGNAL';
  latestSignal={call,up,down,mom,vol,ticker:market?.ticker||'',time:new Date().toISOString(),strike:market?.floor_strike??null};
- $('signal').textContent=call==='UP'?'AI PREDICTION: UP ⬆️':call==='DOWN'?'AI PREDICTION: DOWN ⬇️':'NO STRONG EDGE';
+ $('signal').textContent=call;$('upProb').textContent=up.toFixed(1)+'%';$('downProb').textContent=down.toFixed(1)+'%';
  $('signalReason').textContent=`5-minute momentum ${mom>=0?'+':''}${mom.toFixed(3)}% · 1m volatility ${vol.toFixed(3)}%. Experimental score, not calibrated probability.`;
  $('record').disabled=!market;
 }
@@ -53,5 +53,6 @@ function countdown(){if(!market?.close_time)return;const ms=new Date(market.clos
 function journal(){let rows=JSON.parse(localStorage.getItem('btc15m_journal')||'[]');let graded=rows.filter(x=>x.result),wins=graded.filter(x=>x.result===x.call).length;$('nSignals').textContent=rows.length;$('nGraded').textContent=graded.length;$('nWins').textContent=wins;$('winRate').textContent=graded.length?(wins/graded.length*100).toFixed(1)+'%':'—';$('journal').innerHTML=rows.slice().reverse().slice(0,30).map(x=>`<tr><td>${new Date(x.time).toLocaleTimeString()}</td><td>${x.ticker}</td><td>${x.call}</td><td>${x.up.toFixed(1)}%</td><td>${x.result||'Pending'}</td></tr>`).join('')||'<tr><td colspan="5">No predictions recorded yet.</td></tr>';}
 $('record').onclick=()=>{if(!latestSignal||!market)return;let rows=JSON.parse(localStorage.getItem('btc15m_journal')||'[]');if(rows.some(x=>x.ticker===latestSignal.ticker)){alert('This market has already been recorded.');return;}rows.push({...latestSignal,result:null});localStorage.setItem('btc15m_journal',JSON.stringify(rows));journal();};
 $('clear').onclick=()=>{if(confirm('Delete the prediction journal saved on this device?')){localStorage.removeItem('btc15m_journal');journal();}};
+async function refresh(){try{$('status').textContent='Live data connected';$('status').className='pill ok';await Promise.all([loadBTC(),loadMarket()]);}catch(e){$('status').textContent='ERROR: '+e.message;$('status').className='pill warn';$('signalReason').textContent='Kalshi error: '+e.message;}}
 async function refresh(){try{$('status').textContent='Live data connected';$('status').className='pill ok';await Promise.all([loadBTC(),loadMarket()]);}catch(e){$('status').textContent='Data connection issue';$('status').className='pill warn';$('signalReason').textContent=e.message+' — check connection/API availability; no demo data is substituted.';}}
 journal();refresh();setInterval(refresh,10000);setInterval(countdown,250);
