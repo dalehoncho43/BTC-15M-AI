@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id);
-const KALSHI='https://api.elections.kalshi.com/trade-api/v2';
+const KALSHI='https://external-api.kalshi.com/trade-api/v2';
 const BINANCE='https://data-api.binance.vision/api/v3';
 let market=null, candles=[], latestSignal=null, btc=0;
 const money=n=>n==null?'—':'$'+Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
