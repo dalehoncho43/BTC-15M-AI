@@ -5,7 +5,7 @@ let market=null, candles=[], latestSignal=null, btc=0;
 const money=n=>n==null?'—':'$'+Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
 const cents=n=>n==null?'—':(Number(n)*100).toFixed(1)+'¢';
 const fmtTime=s=>s?new Date(s).toLocaleTimeString(): '—';
-async function json(url){const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return r.json();}
+async function json(url){const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status+' '+url);return r.json();}
 function quote(m,side){let v=m?.[side+'_ask_dollars'];if(v==null&&m?.[side+'_ask']!=null)v=Number(m[side+'_ask'])/100;return v==null?null:Number(v);}
 async function loadBTC(){
  const [p,k]=await Promise.all([
