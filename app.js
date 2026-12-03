@@ -1,11 +1,11 @@
 const $=id=>document.getElementById(id);
 const KALSHI='https://btc-kalshi-proxy.nickwhitley43.workers.dev';
-const BINANCE='https://btc-kalshi-proxy.nickwhitley43.workers.dev/api/v3';
+const BINANCE='https://data-api.binance.vision/api/v3';
 let market=null, candles=[], latestSignal=null, btc=0;
 const money=n=>n==null?'—':'$'+Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
 const cents=n=>n==null?'—':(Number(n)*100).toFixed(1)+'¢';
 const fmtTime=s=>s?new Date(s).toLocaleTimeString(): '—';
-async function json(url){const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status+' '+url);return r.json();}
+async function json(url){const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return r.json();}
 function quote(m,side){let v=m?.[side+'_ask_dollars'];if(v==null&&m?.[side+'_ask']!=null)v=Number(m[side+'_ask'])/100;return v==null?null:Number(v);}
 async function loadBTC(){
  const [p,k]=await Promise.all([
@@ -44,7 +44,7 @@ function computeSignal(){
  const raw=Math.max(-1,Math.min(1,mom/(Math.max(vol,.003)*3)));
  const up=Math.round((50+raw*18)*10)/10,down=100-up;
  const call=up>=55?'UP':up<=45?'DOWN':up>=50?'LEAN UP':'LEAN DOWN';
- $('signal').textContent=call==='UP'?'AI PREDICTION: UP ⬆️':'AI PREDICTION: DOWN ⬇️';$('upProb').textContent=up.toFixed(1)+'%';$('downProb').textContent=down.toFixed(1)+'%';
+ latestSignal={call,up,down,mom,vol,ticker:market?.ticker||'',time:new Date().toISOString(),strike:market?.floor_strike??null};
  $('signal').textContent=call==='UP'?'AI PREDICTION: UP ⬆️':'AI PREDICTION: DOWN ⬇️';$('signalUp').textContent='UP '+up.toFixed(1)+'%';$('signalDown').textContent='DOWN '+down.toFixed(1)+'%';$('tradeSignal').textContent=up>=55?'BUY UP ⬆️':up<=45?'BUY DOWN ⬇️':'WAIT ⏳';
  $('signalReason').textContent='UP '+up.toFixed(1)+'% · DOWN '+down.toFixed(1)+'% · 5-minute momentum '+mom.toFixed(3)+'% · 1m volatility '+vol.toFixed(3)+'%. ';$('tradeReason').textContent=up>=55?'AI confidence favors UP':up<=45?'AI confidence favors DOWN':'Confidence is too close — WAIT';
  $('record').disabled=!market;
@@ -52,6 +52,6 @@ function computeSignal(){
 function countdown(){if(!market?.close_time)return;const ms=new Date(market.close_time).getTime()-Date.now();if(ms<=0){$('countdown').textContent='CLOSED';return;}const s=Math.floor(ms/1000);$('countdown').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
 function journal(){let rows=JSON.parse(localStorage.getItem('btc15m_journal')||'[]');let graded=rows.filter(x=>x.result),wins=graded.filter(x=>x.result===x.call).length;$('nSignals').textContent=rows.length;$('nGraded').textContent=graded.length;$('nWins').textContent=wins;$('winRate').textContent=graded.length?(wins/graded.length*100).toFixed(1)+'%':'—';$('journal').innerHTML=rows.slice().reverse().slice(0,30).map(x=>`<tr><td>${new Date(x.time).toLocaleTimeString()}</td><td>${x.ticker}</td><td>${x.call}</td><td>${x.up.toFixed(1)}%</td><td>${x.result||'Pending'}</td></tr>`).join('')||'<tr><td colspan="5">No predictions recorded yet.</td></tr>';}
 $('record').onclick=()=>{if(!latestSignal||!market)return;let rows=JSON.parse(localStorage.getItem('btc15m_journal')||'[]');if(rows.some(x=>x.ticker===latestSignal.ticker)){alert('This market has already been recorded.');return;}rows.push({...latestSignal,result:null});localStorage.setItem('btc15m_journal',JSON.stringify(rows));journal();};
-async function refresh(){let btcOk=true,kalshiOk=true;try{await loadBTC()}catch(e){btcOk=false}try{await loadMarket()}catch(e){kalshiOk=false}$('status').textContent=btcOk&&kalshiOk?'Live data connected':kalshiOk?'Kalshi connected · BTC feed retrying':'Data connection issue';$('status').className=btcOk&&kalshiOk?'pill ok':'pill warn';}
+$('clear').onclick=()=>{if(confirm('Delete the prediction journal saved on this device?')){localStorage.removeItem('btc15m_journal');journal();}};
 async function refresh(){try{$('status').textContent='Live data connected';$('status').className='pill ok';await Promise.all([loadBTC(),loadMarket()]);}catch(e){$('status').textContent='Data connection issue';$('status').className='pill warn';$('signalReason').textContent=e.message+' — check connection/API availability; no demo data is substituted.';}}
 journal();refresh();setInterval(refresh,10000);setInterval(countdown,250);
