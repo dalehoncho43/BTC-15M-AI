@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id);
 const KALSHI='https://btc-kalshi-proxy.nickwhitley43.workers.dev';
-const BINANCE='https://data-api.binance.vision/api/v3';
+const BINANCE='https://btc-kalshi-proxy.nickwhitley43.workers.dev/binance';
 let market=null, candles=[], latestSignal=null, btc=0;
 const money=n=>n==null?'—':'$'+Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
 const cents=n=>n==null?'—':(Number(n)*100).toFixed(1)+'¢';
