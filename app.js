@@ -31,7 +31,7 @@ async function loadMarket(){
  $('distance').textContent=strike==null?'Target not available':'Distance from target: '+money(Math.abs(btc-strike));
  const yes=quote(market,'yes'),no=quote(market,'no');
  $('yesQuote').textContent=cents(yes);$('noQuote').textContent=cents(no);
- $('yesExit').textContent=yes==null?'—':cents(Math.max(0,yes));$('noExit').textContent=no==null?'—':cents(Math.max(0,no));
+ $('yesExit').textContent=yes==null?'—':cents(yes*1.12);$('noExit').textContent=no==null?'—':cents(no*1.12);
  $('closeAt').textContent='Closes '+fmtTime(market.close_time);$('record').disabled=!latestSignal;
 }
 function computeSignal(){
