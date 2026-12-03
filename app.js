@@ -91,8 +91,6 @@ async function loadBTC() {
       "BTC price connected, but candle data is unavailable.";
   }
 }
-
-
 /* ---------------- KALSHI ---------------- */
 
 async function loadMarket() {
