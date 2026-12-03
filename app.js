@@ -1,21 +1,32 @@
 const $=id=>document.getElementById(id);
 const PROXY='https://btc-kalshi-proxy.nickwhitley43.workers.dev';
 const KALSHI=PROXY;
-const BINANCE=PROXY+'/binance';
+const KRAKEN=PROXY+"/kraken";
 let market=null, candles=[], latestSignal=null, btc=0;
 const money=n=>n==null?'—':'$'+Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
 const cents=n=>n==null?'—':(Number(n)*100).toFixed(1)+'¢';
 const fmtTime=s=>s?new Date(s).toLocaleTimeString(): '—';
 async function json(url){const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return r.json();}
 function quote(m,side){let v=m?.[side+'_ask_dollars'];if(v==null&&m?.[side+'_ask']!=null)v=Number(m[side+'_ask'])/100;return v==null?null:Number(v);}
-async function loadBTC(){
- const [p,k]=await Promise.all([
-  json(BINANCE+'/ticker/price?symbol=BTCUSDT'),
-  json(BINANCE+'/klines?symbol=BTCUSDT&interval=1m&limit=30')
- ]);
- btc=Number(p.price);candles=k.map(x=>({t:x[0],o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5]}));
- $('btc').textContent=money(btc);$('btcUpdated').textContent='Updated '+new Date().toLocaleTimeString()+' · Binance spot';
- computeSignal();
+  if(!Array.isArray(candles)||!candles.length)
+    throw new Error("No Kraken BTC candles found");
+
+  const latest=candles[candles.length-1];
+  btc=Number(latest[4]);
+
+  const rows=candles.map(x=>({
+    t:Number(x[0]),
+    o:Number(x[1]),
+    h:Number(x[2]),
+    l:Number(x[3]),
+    c:Number(x[4]),
+    v:Number(x[6])
+  }));
+
+  $("btc").textContent=money(btc);
+  $("btc").dataset.updated=new Date().toLocaleTimeString();
+
+  computeSignal();
 }
 async function loadMarket(){
  const d=await json(KALSHI+'/markets?series_ticker=KXBTC15M&status=open&limit=20');
