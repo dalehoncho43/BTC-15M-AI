@@ -58,8 +58,8 @@ async function loadBTC() {
     " · Live BTC feed";
 
     /*
-    Load 1-minute BTC candles.
-  */
+   * Load 1-minute BTC candles.
+   */
   try {
     candles = await json(
       PROXY + "/binance/klines?symbol=BTCUSDT&interval=1m&limit=30"
