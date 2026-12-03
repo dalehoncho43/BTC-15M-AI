@@ -22,7 +22,7 @@ async function loadMarket(){
  const now=Date.now();
  market=arr.find(m=>{
  const close=new Date(m.close_time).getTime();
- return m.status==='open'&&close>now;
+ return m.status==='active'&&close>now;
  });
  if(!market)throw Error('No open BTC 15-minute market found');
  $('marketTitle').textContent=market.title||'BTC 15-minute market';
