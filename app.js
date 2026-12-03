@@ -1,4 +1,3 @@
-```javascript
 const PROXY = "https://btc-kalshi-proxy.nickwhitley43.workers.dev";
 
 let market = null;
@@ -35,9 +34,11 @@ async function json(url) {
 /* ---------------- BTC ---------------- */
 
 async function loadBTC() {
-  const priceData = await json(
-    PROXY + "/binance/ticker/price?symbol=BTCUSDT"
-  );
+  /*
+    /kraken has already been confirmed working
+    on your Cloudflare Worker.
+  */
+  const priceData = await json(PROXY + "/kraken");
 
   btc = Number(
     priceData.price ||
@@ -57,11 +58,9 @@ async function loadBTC() {
     " · Live BTC feed";
 
   /*
-    Try to load 1-minute candles.
-    If the worker doesn't expose candles yet,
-    the live BTC price will still work.
+    Candles are optional.
+    If this endpoint is unavailable, BTC price still works.
   */
-
   try {
     const candleData = await json(
       PROXY +
@@ -88,11 +87,6 @@ async function loadBTC() {
 /* ---------------- KALSHI ---------------- */
 
 async function loadMarket() {
-  /*
-    The worker currently has the working BTC endpoint.
-    We try the Kalshi endpoint through the same worker.
-  */
-
   const data = await json(
     PROXY +
     "/kalshi/markets?series_ticker=KXBTC15M&status=open&limit=100"
@@ -100,9 +94,19 @@ async function loadMarket() {
 
   const markets = data.markets || [];
 
-  market = markets.find(
-    m => m.status === "active" || m.status === "open"
-  );
+  const now = Date.now();
+
+  market = markets.find(m => {
+    const status =
+      m.status === "active" ||
+      m.status === "open";
+
+    const closeTime = m.close_time
+      ? new Date(m.close_time).getTime()
+      : 0;
+
+    return status && closeTime > now;
+  });
 
   if (!market) {
     throw new Error("No open BTC 15-minute market found");
@@ -119,6 +123,7 @@ async function loadMarket() {
   const strike =
     market.floor_strike ??
     market.strike_price ??
+    market.strike ??
     null;
 
   $("strike").textContent =
@@ -149,47 +154,60 @@ async function loadMarket() {
 
   $("closeAt").textContent =
     market.close_time
-      ? "Closes " + new Date(market.close_time).toLocaleTimeString()
+      ? "Closes " +
+        new Date(market.close_time).toLocaleTimeString()
       : "Market close";
 
   $("record").disabled = !latestSignal;
 }
 
 function getQuote(market, side) {
-  let value = market?.[side + "_ask_dollars"];
+  let value =
+    market?.[side + "_ask_dollars"];
 
   if (
     value == null &&
     market?.[side + "_ask"] != null
   ) {
-    value = Number(market[side + "_ask"]) / 100;
+    value =
+      Number(market[side + "_ask"]) / 100;
   }
 
-  return value == null ? null : Number(value);
+  return value == null
+    ? null
+    : Number(value);
 }
 
 /* ---------------- SIGNAL ---------------- */
 
 function computeSignal() {
-  /*
-    We need candles for the momentum calculation.
-    If candles aren't available yet, keep WAIT.
-  */
-
   if (candles.length < 8) {
-    $("signal").textContent = "AI PREDICTION: WAIT";
+    latestSignal = null;
+
+    $("signal").textContent =
+      "AI PREDICTION: WAIT";
+
     $("signalUp").textContent = "—";
     $("signalDown").textContent = "—";
+
     $("tradeSignal").textContent = "WAIT";
+
     $("tradeReason").textContent =
       "Waiting for enough BTC candle data...";
+
+    $("record").disabled = true;
+
     return;
   }
 
-  const closes = candles.map(x => x.c);
+  const closes =
+    candles.map(x => x.c);
 
-  const last = closes[closes.length - 1];
-  const ago = closes[closes.length - 6];
+  const last =
+    closes[closes.length - 1];
+
+  const ago =
+    closes[closes.length - 6];
 
   const momentum =
     (last / ago - 1) * 100;
@@ -203,31 +221,40 @@ function computeSignal() {
   }
 
   const mean =
-    returns.reduce((a, b) => a + b, 0) /
-    returns.length;
-
-  const volatility = Math.sqrt(
     returns.reduce(
-      (a, b) => a + Math.pow(b - mean, 2),
+      (a, b) => a + b,
       0
-    ) / returns.length
-  );
+    ) / returns.length;
 
-  const raw = Math.max(
-    -1,
-    Math.min(
-      1,
-      momentum /
-      (Math.max(volatility, 0.003) * 3)
-    )
-  );
+  const volatility =
+    Math.sqrt(
+      returns.reduce(
+        (a, b) =>
+          a + Math.pow(b - mean, 2),
+        0
+      ) / returns.length
+    );
+
+  const raw =
+    Math.max(
+      -1,
+      Math.min(
+        1,
+        momentum /
+        (Math.max(volatility, 0.003) * 3)
+      )
+    );
 
   const up =
-    Math.round((50 + raw * 18) * 10) / 10;
+    Math.round(
+      (50 + raw * 18) * 10
+    ) / 10;
 
-  const down = 100 - up;
+  const down =
+    100 - up;
 
-  let call = "NO STRONG SIGNAL";
+  let call =
+    "NO STRONG SIGNAL";
 
   if (up >= 55) {
     call = "UP";
@@ -243,7 +270,11 @@ function computeSignal() {
     volatility,
     ticker: market?.ticker || "",
     time: new Date().toISOString(),
-    strike: market?.floor_strike ?? null
+    strike:
+      market?.floor_strike ??
+      market?.strike_price ??
+      market?.strike ??
+      null
   };
 
   $("signal").textContent =
@@ -255,7 +286,8 @@ function computeSignal() {
   $("signalDown").textContent =
     down.toFixed(1) + "%";
 
-  $("tradeSignal").textContent = call;
+  $("tradeSignal").textContent =
+    call;
 
   $("tradeReason").textContent =
     `5-minute momentum ${
@@ -303,7 +335,9 @@ function countdown() {
 
 function journal() {
   const rows = JSON.parse(
-    localStorage.getItem("btc15m_journal") || "[]"
+    localStorage.getItem(
+      "btc15m_journal"
+    ) || "[]"
   );
 
   const graded =
@@ -325,7 +359,11 @@ function journal() {
 
   $("winRate").textContent =
     graded.length
-      ? (wins / graded.length * 100).toFixed(1) + "%"
+      ? (
+          wins /
+          graded.length *
+          100
+        ).toFixed(1) + "%"
       : "—";
 
   $("journal").innerHTML =
@@ -350,11 +388,15 @@ function journal() {
     </tr>`;
 }
 
+/* ---------------- BUTTONS ---------------- */
+
 $("record").onclick = () => {
   if (!latestSignal || !market) return;
 
   const rows = JSON.parse(
-    localStorage.getItem("btc15m_journal") || "[]"
+    localStorage.getItem(
+      "btc15m_journal"
+    ) || "[]"
   );
 
   if (
@@ -397,7 +439,9 @@ $("clear").onclick = () => {
 
 $("export").onclick = () => {
   const rows = JSON.parse(
-    localStorage.getItem("btc15m_journal") || "[]"
+    localStorage.getItem(
+      "btc15m_journal"
+    ) || "[]"
   );
 
   let csv =
@@ -419,11 +463,12 @@ $("export").onclick = () => {
   const a =
     document.createElement("a");
 
-  a.href = URL.createObjectURL(
-    new Blob([csv], {
-      type: "text/csv"
-    })
-  );
+  a.href =
+    URL.createObjectURL(
+      new Blob([csv], {
+        type: "text/csv"
+      })
+    );
 
   a.download =
     "btc15m-journal.csv";
@@ -443,17 +488,7 @@ async function refresh() {
     "pill warn";
 
   try {
-    /*
-      Load BTC first.
-      This is the endpoint we already confirmed
-      is returning your live BTC price.
-    */
-
     await loadBTC();
-
-    /*
-      Then attempt Kalshi.
-    */
 
     try {
       await loadMarket();
@@ -494,10 +529,14 @@ async function refresh() {
 /* ---------------- START ---------------- */
 
 journal();
-
 refresh();
 
-setInterval(refresh, 10000);
+setInterval(
+  refresh,
+  10000
+);
 
-setInterval(countdown, 250);
-```
+setInterval(
+  countdown,
+  250
+);
