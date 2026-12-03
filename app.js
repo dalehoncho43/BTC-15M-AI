@@ -17,21 +17,22 @@ async function loadBTC(){
  computeSignal();
 }
 async function loadMarket(){
- const d=await json(KALSHI+'/markets?series_ticker=KXBTC15M&status=open&limit=100');
+ const d=await json(KALSHI+'/markets?series_ticker=KXBTC15M&status=open&limit=20');
  const arr=d.markets||[];
  const now=Date.now();
- market=arr.find(m=>m.status==='active'||m.status==='open');
+ market=arr.find(m=>{
+ const close=new Date(m.close_time).getTime();
+ return m.status==='open'&&close>now;
+ });
  if(!market)throw Error('No open BTC 15-minute market found');
- $('marketTitle').textContent=market.title||market.subtitle||'Bitcoin 15-minute market';
- const strike=market.floor_strike??market.strike_price??null;
- $('strike').textContent=strike==null?'Not posted yet':money(strike);
- $('distance').textContent=strike==null?'Target not available':`${((btc-strike)/strike*100).toFixed(3)}% from target`;
+ $('marketTitle').textContent=market.title||'BTC 15-minute market';
+ const strike=market.floor_strike??market.strike_price??market.strike;
+ $('strike').textContent=strike==null?'Not posted':money(strike);
+ $('distance').textContent=strike==null?'Target not available':'Distance from target: '+money(Math.abs(btc-strike));
  const yes=quote(market,'yes'),no=quote(market,'no');
  $('yesQuote').textContent=cents(yes);$('noQuote').textContent=cents(no);
- $('yesExit').textContent=yes==null?'—':cents(Math.min(.99,yes*1.12));
- $('noExit').textContent=no==null?'—':cents(Math.min(.99,no*1.12));
- $('closeAt').textContent='Closes '+fmtTime(market.close_time);
- $('record').disabled=!latestSignal;
+ $('yesExit').textContent=yes==null?'—':cents(Math.max(0,yes));$('noExit').textContent=no==null?'—':cents(Math.max(0,no));
+ $('closeAt').textContent='Closes '+fmtTime(market.close_time);$('record').disabled=!latestSignal;
 }
 function computeSignal(){
  if(candles.length<8)return;
