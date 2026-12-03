@@ -57,20 +57,39 @@ async function loadBTC() {
     new Date().toLocaleTimeString() +
     " · Live BTC feed";
 
-  /*
-    Candles are optional.
-    If this endpoint is unavailable, BTC price still works.
+    /*
+    Load 1-minute BTC candles.
   */
- try {
-  candles = [];
-} catch (error) {
-  console.log("Candle feed unavailable:", error);
-}
-   
+  try {
+    candles = await json(
+      PROXY + "/binance/klines?symbol=BTCUSDT&interval=1m&limit=30"
+    );
 
-    if (candles.length < 8)
+    if (!Array.isArray(candles)) {
+      throw new Error("Invalid candle data");
+    }
 
-  computeSignal();
+    candles = candles.map(c => ({
+      t: Number(c[0]),
+      o: Number(c[1]),
+      h: Number(c[2]),
+      l: Number(c[3]),
+      c: Number(c[4]),
+      v: Number(c[5])
+    }));
+
+    computeSignal();
+  } catch (error) {
+    candles = [];
+    console.log("Candle feed unavailable:", error);
+
+    $("signal").textContent = "AI PREDICTION: WAIT";
+    $("signalUp").textContent = "—";
+    $("signalDown").textContent = "—";
+    $("tradeSignal").textContent = "WAIT";
+    $("tradeReason").textContent =
+      "BTC price connected, but candle data is unavailable.";
+  }
 }
 
 /* ---------------- KALSHI ---------------- */
