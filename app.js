@@ -13,7 +13,7 @@ async function loadBTC(){
   json(BINANCE+'/klines?symbol=BTCUSDT&interval=1m&limit=30')
  ]);
  btc=Number(p.price);candles=k.map(x=>({t:x[0],o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5]}));
- $('btc').textContent=money(btc);$('btcUpdated').textContent='Updated '+new Date().toLocaleTimeString()+' · Binance spot';
+ computeSignal();if(market){const strike=market.floor_strike??market.strike_price??market.strike;$('distance').textContent=strike==null?'Target not available':'Distance from target: '+money(Math.abs(btc-strike));}
  computeSignal();
 }
 async function loadMarket(){
