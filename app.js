@@ -61,25 +61,14 @@ async function loadBTC() {
     Candles are optional.
     If this endpoint is unavailable, BTC price still works.
   */
-  try {
-    const candleData = await json(
-      PROXY +
-      "/binance/klines?symbol=BTCUSDT&interval=1m&limit=30"
-    );
+ try {
+  candles = [];
+} catch (error) {
+  console.log("Candle feed unavailable:", error);
+}
+   
 
-    if (Array.isArray(candleData)) {
-      candles = candleData.map(x => ({
-        t: x[0],
-        o: Number(x[1]),
-        h: Number(x[2]),
-        l: Number(x[3]),
-        c: Number(x[4]),
-        v: Number(x[5])
-      }));
-    }
-  } catch (error) {
-    console.log("Candle feed unavailable:", error);
-  }
+    if (candles.length < 8)
 
   computeSignal();
 }
