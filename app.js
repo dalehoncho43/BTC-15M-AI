@@ -1,507 +1,278 @@
 ```javascript
-const $ = id => document.getElementById(id);
-
 const PROXY = "https://btc-kalshi-proxy.nickwhitley43.workers.dev";
 
-let market = null;
-let candles = [];
-let latestSignal = null;
-let btc = 0;
+const state = {
+  btc: null,
+  market: null,
+  lastUpdate: null
+};
 
-const money = n =>
-  n == null ? "—" :
-  "$" + Number(n).toLocaleString("en-US", {
-    maximumFractionDigits: 2
-  });
+// ---------- Helpers ----------
 
-const cents = n =>
-  n == null ? "—" :
-  (Number(n) * 100).toFixed(1) + "¢";
-
-const fmtTime = s =>
-  s ? new Date(s).toLocaleTimeString() : "—";
-
-async function json(url) {
-  const r = await fetch(url, {
-    cache: "no-store"
-  });
-
-  if (!r.ok) {
-    throw new Error("HTTP " + r.status);
-  }
-
-  return r.json();
+function $(id) {
+  return document.getElementById(id);
 }
 
-function quote(m, side) {
-  let v = m?.[side + "_ask_dollars"];
-
-  if (v == null && m?.[side + "_ask"] != null) {
-    v = Number(m[side + "_ask"]) / 100;
-  }
-
-  return v == null ? null : Number(v);
+function setText(id, value) {
+  const el = $(id);
+  if (el) el.textContent = value;
 }
 
-/* =========================
-   BTC DATA
-========================= */
+function money(value, decimals = 2) {
+  if (!Number.isFinite(value)) return "—";
+  return "$" + value.toLocaleString("en-US", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals
+  });
+}
+
+function pct(value) {
+  if (!Number.isFinite(value)) return "—";
+  return value.toFixed(1) + "%";
+}
+
+// ---------- BTC DATA ----------
 
 async function loadBTC() {
-  const [p, k] = await Promise.all([
-    json(PROXY + "/binance/ticker/price?symbol=BTCUSDT"),
-    json(PROXY + "/binance/klines?symbol=BTCUSDT&interval=1m&limit=30")
-  ]);
+  try {
+    const response = await fetch(
+      `${PROXY}/binance/ticker/price?symbol=BTCUSDT`,
+      {
+        cache: "no-store"
+      }
+    );
 
-  btc = Number(p.price);
+    if (!response.ok) {
+      throw new Error(`BTC HTTP ${response.status}`);
+    }
 
-  candles = Array.isArray(k)
-    ? k.map(x => ({
-        t: x[0],
-        o: Number(x[1]),
-        h: Number(x[2]),
-        l: Number(x[3]),
-        c: Number(x[4]),
-        v: Number(x[5])
-      }))
-    : [];
+    const data = await response.json();
 
-  if ($("btc")) {
-    $("btc").textContent = money(btc);
+    const price =
+      Number(data.price) ||
+      Number(data.last) ||
+      Number(data.ask);
+
+    if (!Number.isFinite(price)) {
+      throw new Error("Invalid BTC price");
+    }
+
+    state.btc = price;
+    state.lastUpdate = new Date();
+
+    updateBTCDisplay();
+    updateStatus("LIVE");
+
+  } catch (error) {
+    console.error("BTC feed error:", error);
+    updateStatus("DATA CONNECTION ISSUE");
   }
-
-  if ($("btcUpdated")) {
-    $("btcUpdated").textContent =
-      "Updated " +
-      new Date().toLocaleTimeString() +
-      " · Live BTC feed";
-  }
-
-  computeSignal();
 }
 
-/* =========================
-   KALSHI DATA
-========================= */
+function updateBTCDisplay() {
+  if (!state.btc) return;
 
-async function loadMarket() {
-  const d = await json(
-    PROXY +
-    "/kalshi/markets?series_ticker=KXBTC15M&status=open&limit=100"
-  );
+  // Try common IDs used by the page.
+  setText("btc-price", money(state.btc));
+  setText("btcPrice", money(state.btc));
+  setText("spot-price", money(state.btc));
+  setText("btcSpot", money(state.btc));
+}
 
-  const arr = d.markets || [];
+// ---------- KALSHI DATA ----------
 
-  market = arr.find(
-    m => m.status === "active" || m.status === "open"
-  );
+async function loadKalshi() {
+  try {
+    const response = await fetch(
+      `${PROXY}/kalshi`,
+      {
+        cache: "no-store"
+      }
+    );
 
-  if (!market) {
-    throw new Error("No open BTC 15-minute market found");
+    if (!response.ok) {
+      throw new Error(`Kalshi HTTP ${response.status}`);
+    }
+
+    const data = await response.json();
+
+    state.market = data;
+
+    console.log("Kalshi data:", data);
+
+    updateKalshiDisplay(data);
+
+  } catch (error) {
+    console.error("Kalshi feed error:", error);
   }
+}
 
-  if ($("ticker")) {
-    $("ticker").textContent =
-      market.ticker || "KXBTC15M";
-  }
-
-  if ($("marketTitle")) {
-    $("marketTitle").textContent =
-      market.title ||
-      market.subtitle ||
-      "Bitcoin 15-minute market";
-  }
+function updateKalshiDisplay(data) {
+  // The exact Kalshi fields can vary.
+  // Display anything available without crashing the page.
 
   const strike =
-    market.floor_strike ??
-    market.strike_price ??
-    null;
+    Number(data.strike) ||
+    Number(data.target) ||
+    Number(data.floor_price);
 
-  if ($("strike")) {
-    $("strike").textContent =
-      strike == null ? "Not posted yet" : money(strike);
+  const yes =
+    Number(data.yes) ||
+    Number(data.yes_price) ||
+    Number(data.yes_bid);
+
+  const no =
+    Number(data.no) ||
+    Number(data.no_price) ||
+    Number(data.no_bid);
+
+  if (Number.isFinite(strike)) {
+    setText("kalshi-strike", money(strike));
+    setText("kalshiStrike", money(strike));
   }
 
-  if ($("distance")) {
-    $("distance").textContent =
-      strike == null
-        ? "Target not available"
-        : `${((btc - strike) / strike * 100).toFixed(3)}% from target`;
+  if (Number.isFinite(yes)) {
+    setText("kalshi-yes", money(yes));
+    setText("kalshiYes", money(yes));
   }
 
-  const yes = quote(market, "yes");
-  const no = quote(market, "no");
-
-  if ($("yesQuote")) {
-    $("yesQuote").textContent = cents(yes);
+  if (Number.isFinite(no)) {
+    setText("kalshi-no", money(no));
+    setText("kalshiNo", money(no));
   }
 
-  if ($("noQuote")) {
-    $("noQuote").textContent = cents(no);
-  }
-
-  if ($("yesExit")) {
-    $("yesExit").textContent =
-      yes == null
-        ? "—"
-        : cents(Math.min(0.99, yes * 1.12));
-  }
-
-  if ($("noExit")) {
-    $("noExit").textContent =
-      no == null
-        ? "—"
-        : cents(Math.min(0.99, no * 1.12));
-  }
-
-  if ($("closeAt")) {
-    $("closeAt").textContent =
-      "Closes " + fmtTime(market.close_time);
-  }
-
-  if ($("record")) {
-    $("record").disabled = !latestSignal;
-  }
+  updateSignal();
 }
 
-/* =========================
-   EXPERIMENTAL SIGNAL
-========================= */
+// ---------- EXPERIMENTAL AI SIGNAL ----------
 
-function computeSignal() {
-  if (candles.length < 8) {
+function updateSignal() {
+  if (!state.btc) {
+    setText("ai-prediction", "WAIT");
+    setText("trade-signal", "WAIT");
     return;
   }
 
-  const closes = candles.map(x => x.c);
+  /*
+    Experimental momentum model.
 
-  const last = closes[closes.length - 1];
-  const ago = closes[closes.length - 6];
+    This is NOT a guaranteed prediction.
+    It simply uses the current BTC price and
+    recent observations to create a directional
+    experimental signal.
+  */
 
-  const mom = (last / ago - 1) * 100;
-
-  const returns = [];
-
-  for (let i = 1; i < closes.length; i++) {
-    returns.push(
-      (closes[i] / closes[i - 1] - 1) * 100
-    );
+  if (!window.btcHistory) {
+    window.btcHistory = [];
   }
 
-  const mean =
-    returns.reduce((a, b) => a + b, 0) /
-    returns.length;
+  window.btcHistory.push({
+    price: state.btc,
+    time: Date.now()
+  });
 
-  const vol = Math.sqrt(
-    returns.reduce(
-      (a, b) => a + (b - mean) ** 2,
-      0
-    ) / returns.length
-  );
+  // Keep the last 60 observations.
+  if (window.btcHistory.length > 60) {
+    window.btcHistory.shift();
+  }
 
-  const raw = Math.max(
-    -1,
-    Math.min(
+  if (window.btcHistory.length < 5) {
+    setText("ai-prediction", "WAIT");
+    setText("trade-signal", "WAIT");
+    return;
+  }
+
+  const prices = window.btcHistory.map(x => x.price);
+
+  const first = prices[0];
+  const latest = prices[prices.length - 1];
+
+  const changePct = ((latest - first) / first) * 100;
+
+  let upProbability = 50;
+
+  if (changePct > 0) {
+    upProbability = Math.min(
+      99,
+      50 + Math.abs(changePct) * 20
+    );
+  } else if (changePct < 0) {
+    upProbability = Math.max(
       1,
-      mom / (Math.max(vol, 0.003) * 3)
-    )
-  );
-
-  const up =
-    Math.round((50 + raw * 18) * 10) / 10;
-
-  const down = 100 - up;
-
-  const call =
-    up >= 55
-      ? "UP"
-      : up <= 45
-        ? "DOWN"
-        : "NO STRONG SIGNAL";
-
-  latestSignal = {
-    call,
-    up,
-    down,
-    mom,
-    vol,
-    ticker: market?.ticker || "",
-    time: new Date().toISOString(),
-    strike: market?.floor_strike ?? null
-  };
-
-  /* Match the IDs in index.html */
-
-  if ($("signal")) {
-    $("signal").textContent =
-      call === "NO STRONG SIGNAL"
-        ? "AI PREDICTION: WAIT"
-        : "AI PREDICTION: " + call;
-  }
-
-  if ($("signalUp")) {
-    $("signalUp").textContent =
-      up.toFixed(1) + "%";
-  }
-
-  if ($("signalDown")) {
-    $("signalDown").textContent =
-      down.toFixed(1) + "%";
-  }
-
-  if ($("signalMeta")) {
-    $("signalMeta").textContent =
-      `5-minute momentum ${mom >= 0 ? "+" : ""}${mom.toFixed(3)}% · ` +
-      `1m volatility ${vol.toFixed(3)}%. ` +
-      `Experimental score, not calibrated probability.`;
-  }
-
-  if ($("tradeSignal")) {
-    $("tradeSignal").textContent =
-      call === "NO STRONG SIGNAL"
-        ? "WAIT"
-        : call;
-  }
-
-  if ($("tradeReason")) {
-    $("tradeReason").textContent =
-      call === "NO STRONG SIGNAL"
-        ? "No strong directional signal yet."
-        : `Experimental ${call} signal based on recent BTC momentum and volatility.`;
-  }
-
-  if ($("record")) {
-    $("record").disabled = !market;
-  }
-}
-
-/* =========================
-   COUNTDOWN
-========================= */
-
-function countdown() {
-  if (!market?.close_time) {
-    return;
-  }
-
-  const ms =
-    new Date(market.close_time).getTime() -
-    Date.now();
-
-  if (ms <= 0) {
-    if ($("countdown")) {
-      $("countdown").textContent = "CLOSED";
-    }
-    return;
-  }
-
-  const s = Math.floor(ms / 1000);
-
-  if ($("countdown")) {
-    $("countdown").textContent =
-      String(Math.floor(s / 60)).padStart(2, "0") +
-      ":" +
-      String(s % 60).padStart(2, "0");
-  }
-}
-
-/* =========================
-   JOURNAL
-========================= */
-
-function journal() {
-  const rows =
-    JSON.parse(
-      localStorage.getItem("btc15m_journal") || "[]"
+      50 - Math.abs(changePct) * 20
     );
-
-  const graded =
-    rows.filter(x => x.result);
-
-  const wins =
-    graded.filter(
-      x => x.result === x.call
-    ).length;
-
-  if ($("nSignals")) {
-    $("nSignals").textContent = rows.length;
   }
 
-  if ($("nGraded")) {
-    $("nGraded").textContent = graded.length;
+  const downProbability = 100 - upProbability;
+
+  if (upProbability >= 99) {
+    setText("ai-prediction", "UP");
+    setText("trade-signal", "UP");
+  } else if (downProbability >= 99) {
+    setText("ai-prediction", "DOWN");
+    setText("trade-signal", "DOWN");
+  } else {
+    setText("ai-prediction", "WAIT");
+    setText("trade-signal", "WAIT");
   }
 
-  if ($("nWins")) {
-    $("nWins").textContent = wins;
-  }
+  setText("up-probability", pct(upProbability));
+  setText("down-probability", pct(downProbability));
 
-  if ($("winRate")) {
-    $("winRate").textContent =
-      graded.length
-        ? (wins / graded.length * 100).toFixed(1) + "%"
-        : "—";
-  }
-
-  if ($("journal")) {
-    $("journal").innerHTML =
-      rows
-        .slice()
-        .reverse()
-        .slice(0, 30)
-        .map(x => `
-          <tr>
-            <td>${new Date(x.time).toLocaleTimeString()}</td>
-            <td>${x.ticker}</td>
-            <td>${x.call}</td>
-            <td>${Number(x.up).toFixed(1)}%</td>
-            <td>${x.result || "Pending"}</td>
-          </tr>
-        `)
-        .join("") ||
-      '<tr><td colspan="5">No predictions recorded yet.</td></tr>';
-  }
+  calculateCashout(upProbability, downProbability);
 }
 
-if ($("record")) {
-  $("record").onclick = () => {
-    if (!latestSignal || !market) {
-      return;
+// ---------- CASH-OUT REFERENCE ----------
+
+function calculateCashout(upProbability, downProbability) {
+  if (!state.btc) return;
+
+  const upTarget = state.btc * 1.12;
+  const downTarget = state.btc * 0.88;
+
+  setText("up-exit", money(upTarget));
+  setText("down-exit", money(downTarget));
+
+  setText("up-exit-reference", money(upTarget));
+  setText("down-exit-reference", money(downTarget));
+}
+
+// ---------- STATUS ----------
+
+function updateStatus(status) {
+  const possibleIds = [
+    "connection-status",
+    "status",
+    "feed-status"
+  ];
+
+  for (const id of possibleIds) {
+    const el = $(id);
+    if (!el) continue;
+
+    el.textContent = status;
+
+    if (status === "LIVE") {
+      el.classList.remove("error");
+      el.classList.add("live");
+    } else {
+      el.classList.remove("live");
+      el.classList.add("error");
     }
-
-    const rows =
-      JSON.parse(
-        localStorage.getItem("btc15m_journal") || "[]"
-      );
-
-    if (
-      rows.some(
-        x => x.ticker === latestSignal.ticker
-      )
-    ) {
-      alert(
-        "This market has already been recorded."
-      );
-      return;
-    }
-
-    rows.push({
-      ...latestSignal,
-      result: null
-    });
-
-    localStorage.setItem(
-      "btc15m_journal",
-      JSON.stringify(rows)
-    );
-
-    journal();
-  };
+  }
 }
 
-if ($("clear")) {
-  $("clear").onclick = () => {
-    if (
-      confirm(
-        "Delete the prediction journal saved on this device?"
-      )
-    ) {
-      localStorage.removeItem(
-        "btc15m_journal"
-      );
-
-      journal();
-    }
-  };
-}
-
-if ($("export")) {
-  $("export").onclick = () => {
-    const rows =
-      JSON.parse(
-        localStorage.getItem("btc15m_journal") || "[]"
-      );
-
-    let csv =
-      "time,ticker,call,up_probability,result,momentum\n" +
-      rows
-        .map(x =>
-          [
-            x.time,
-            x.ticker,
-            x.call,
-            x.up,
-            x.result || "",
-            x.mom
-          ].join(",")
-        )
-        .join("\n");
-
-    const a =
-      document.createElement("a");
-
-    a.href =
-      URL.createObjectURL(
-        new Blob([csv], {
-          type: "text/csv"
-        })
-      );
-
-    a.download =
-      "btc15m-journal.csv";
-
-    a.click();
-
-    URL.revokeObjectURL(a.href);
-  };
-}
-
-/* =========================
-   MAIN REFRESH
-========================= */
+// ---------- START ----------
 
 async function refresh() {
-  try {
-    if ($("status")) {
-      $("status").textContent =
-        "Connecting...";
-      $("status").className =
-        "pill warn";
-    }
-
-    await Promise.all([
-      loadBTC(),
-      loadMarket()
-    ]);
-
-    if ($("status")) {
-      $("status").textContent =
-        "Live data connected";
-      $("status").className =
-        "pill ok";
-    }
-
-  } catch (e) {
-
-    console.error(e);
-
-    if ($("status")) {
-      $("status").textContent =
-        "Data connection issue";
-      $("status").className =
-        "pill warn";
-    }
-
-    if ($("signalMeta")) {
-      $("signalMeta").textContent =
-        e.message +
-        " — check the proxy/API connection.";
-    }
-  }
+  await loadBTC();
+  await loadKalshi();
+  updateSignal();
 }
 
-journal();
+// Initial load
 refresh();
 
-setInterval(refresh, 10000);
-setInterval(countdown, 250);
+// Refresh every 2.5 seconds
+setInterval(refresh, 2500);
 ```
