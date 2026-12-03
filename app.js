@@ -57,10 +57,8 @@ async function loadBTC() {
     new Date().toLocaleTimeString() +
     " · Live BTC feed";
 
-    /*
-   * Load 1-minute BTC candles.
-   */
-  try {
+    
+     try {
     candles = await json(
       PROXY + "/binance/klines?symbol=BTCUSDT&interval=1m&limit=30"
     );
@@ -79,8 +77,10 @@ async function loadBTC() {
     }));
 
     computeSignal();
+
   } catch (error) {
     candles = [];
+
     console.log("Candle feed unavailable:", error);
 
     $("signal").textContent = "AI PREDICTION: WAIT";
@@ -90,7 +90,7 @@ async function loadBTC() {
     $("tradeReason").textContent =
       "BTC price connected, but candle data is unavailable.";
   }
-}
+
 
 /* ---------------- KALSHI ---------------- */
 
