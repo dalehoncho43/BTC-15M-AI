@@ -293,7 +293,8 @@ function computeSignal() {
 
   $("signalDown").textContent =
     down.toFixed(1) + "%";
-
+$("signalMeta").textContent =
+  `Momentum ${momentum >= 0 ? "+" : ""}${momentum.toFixed(3)}% · Volatility ${volatility.toFixed(3)}%`;
   $("tradeSignal").textContent =
     call;
 
