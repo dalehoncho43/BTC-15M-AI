@@ -450,7 +450,7 @@ async function gradePendingPredictions() {
       const result = data.market?.result;
       const status = data.market?.status;
 
-      if (status !== "settled" || !["yes", "no"].includes(result)) {
+      if (!["determined", "finalized", "settled"].includes(status) || !["yes", "no"].includes(result)) {
         continue;
       }
 
