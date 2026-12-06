@@ -440,7 +440,6 @@ async function gradePendingPredictions() {
     let changed = false;
 
     for (const row of rows.slice(-30)) {
-  console.log("Checking prediction:", row.ticker, row.result);
       if (row.result || !row.ticker) continue;
 
       const data = await json(
