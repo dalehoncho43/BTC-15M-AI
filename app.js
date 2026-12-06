@@ -428,6 +428,50 @@ function formatPct(value) {
 
 /* ---------------- AUTOMATIC PAPER JOURNAL ---------------- */
 
+let gradingBusy = false;
+
+async function gradePendingPredictions() {
+  if (gradingBusy) return;
+
+  gradingBusy = true;
+
+  try {
+    const rows = readJournal();
+    let changed = false;
+
+    for (const row of rows.slice(-30)) {
+      if (row.result || !row.ticker) continue;
+
+      const data = await json(
+        PROXY + "/kalshi/market?ticker=" +
+        encodeURIComponent(row.ticker)
+      );
+
+      const result = data.market?.result;
+      const status = data.market?.status;
+
+      if (status !== "settled" || !["yes", "no"].includes(result)) {
+        continue;
+      }
+
+      const outcome = result === "yes" ? "UP" : "DOWN";
+
+      row.settlementOutcome = outcome;
+      row.result = row.originalCall === outcome ? "WIN" : "LOSS";
+
+      changed = true;
+    }
+
+    if (changed) {
+      saveJournal(rows);
+      journal();
+    }
+  } catch (error) {
+    console.warn("Prediction grading check failed:", error);
+  } finally {
+    gradingBusy = false;
+  }
+}
 function autoRecordSignal(signal) {
   if (!signal || !signal.ticker || !["UP", "DOWN"].includes(signal.call)) {
     return;
@@ -498,11 +542,11 @@ function journal() {
   const rows = readJournal();
 
   const graded = rows.filter(
-    x => x.result === "UP" || x.result === "DOWN"
+    x => x.result === "WIN" || x.result === "LOSS"
   );
 
   const wins = graded.filter(
-    x => x.result === x.originalCall
+    x => x.result === "WIN"
   ).length;
 
   $("nSignals").textContent = rows.length;
@@ -642,7 +686,8 @@ async function refresh() {
 
   try {
     await loadBTC();
-
+    await gradePendingPredictions();
+    
     try {
       await loadMarket();
 
