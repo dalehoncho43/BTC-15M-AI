@@ -60,7 +60,7 @@ async function loadBTC() {
     
      try {
     candles = await json(
-      PROXY + "/binance/klines?symbol=BTCUSDT&interval=1m&limit=30"
+      PROXY + "/binance/klines?symbol=BTCUSDT&interval=1m&limit=300"
     );
 
     if (!Array.isArray(candles)) {
